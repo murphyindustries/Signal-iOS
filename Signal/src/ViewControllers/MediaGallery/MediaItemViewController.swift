@@ -163,7 +163,15 @@ class MediaItemViewController: OWSViewController, VideoPlaybackStatusProvider {
     private func buildMediaView() {
         guard mediaView == nil else { return }
 
-        image = galleryItem.referencedAttachment.getThumbnailImageSync(quality: .large)
+        hdrImageView = nil
+
+        /// The `.large` thumbnail is downscaled and re-encoded as a plain JPEG,
+        /// which drops any gain map, so an UltraHDR photo is shown from the
+        /// original file instead. We still generate the thumbnail either way:
+        /// it's what an HDR page falls back to while off screen, and generating
+        /// it here keeps that work off the swipe that takes us off screen.
+        sdrImage = galleryItem.referencedAttachment.getThumbnailImageSync(quality: .large)
+        image = Self.hdrImage(for: attachmentStreamForHdr) ?? sdrImage
 
         let view: UIView
         let referencedAttachmentStream = galleryItem.referencedAttachment.asReferencedStream
@@ -199,13 +207,83 @@ class MediaItemViewController: OWSViewController, VideoPlaybackStatusProvider {
             view = videoPlayerView
         } else if let image {
             // Present the static image using standard UIImageView
-            view = UIImageView(image: image)
+            let imageView = UIImageView(image: image)
+            configureDynamicRange(of: imageView)
+            view = imageView
         } else {
             // Still loading thumbnail.
             view = buildPlaceholderView()
         }
 
         mediaView = view
+    }
+
+    // MARK: - HDR
+
+    /// The image view showing a full-size HDR decode, if that's what this page
+    /// is showing.
+    ///
+    /// Unlike the thumbnails every other page holds, this is a full-resolution
+    /// decode, and `MediaPageViewController` keeps a page for every item the
+    /// user has visited — so once drawn, these buffers accumulate for as long as
+    /// the viewer stays open. We drop ours whenever we go off screen and rebuild
+    /// it on the way back in.
+    private weak var hdrImageView: UIImageView?
+
+    /// The `.large` thumbnail, kept so ``releaseHdrImage()`` has something to
+    /// put back without doing any work.
+    private var sdrImage: UIImage?
+
+    private var attachmentStreamForHdr: AttachmentStream? {
+        galleryItem.referencedAttachment.asReferencedStream?.attachmentStream
+    }
+
+    /// The full-size image, in HDR, if this is an UltraHDR photo and the feature
+    /// is turned on. `nil` means "use the normal SDR path".
+    private static func hdrImage(for attachmentStream: AttachmentStream?) -> UIImage? {
+        guard let attachmentStream else { return nil }
+        guard UltraHdrConfig.isEnabled(with: .current) else { return nil }
+        guard #available(iOS 17, *) else { return nil }
+        guard
+            let (image, signaling) = UIImage.hdrImage(
+                for: attachmentStream,
+                maxPixelCount: RemoteConfig.current.mediaPreviewUltraHdrMaxPixelCount,
+            )
+        else {
+            return nil
+        }
+        Logger.info("Showing attachment in HDR; gain map signaling: \(signaling).")
+        return image
+    }
+
+    /// If `imageView` is showing an HDR image, cap the headroom we ask the
+    /// compositor for and record it as ``hdrImageView``.
+    ///
+    /// `.constrainedHigh` rather than `.high`: with `.high` the compositor takes
+    /// as much of the display's headroom as the image asks for, which visibly
+    /// dims the SDR chrome sharing this window — navigation bar, caption, and
+    /// album rail.
+    private func configureDynamicRange(of imageView: UIImageView) {
+        guard #available(iOS 17, *) else { return }
+        guard imageView.image?.isHighDynamicRange == true else { return }
+        imageView.preferredImageDynamicRange = .constrainedHigh
+        hdrImageView = imageView
+    }
+
+    private func loadHdrImageIfNeeded() {
+        guard #available(iOS 17, *) else { return }
+        guard let hdrImageView, hdrImageView.image?.isHighDynamicRange != true else { return }
+        guard let hdrImage = Self.hdrImage(for: attachmentStreamForHdr) else { return }
+        image = hdrImage
+        hdrImageView.image = hdrImage
+    }
+
+    private func releaseHdrImage() {
+        guard #available(iOS 17, *) else { return }
+        guard let hdrImageView, hdrImageView.image?.isHighDynamicRange == true else { return }
+        guard let sdrImage else { return }
+        image = sdrImage
+        hdrImageView.image = sdrImage
     }
 
     private func buildPlaceholderView() -> UIView {
@@ -288,6 +366,9 @@ class MediaItemViewController: OWSViewController, VideoPlaybackStatusProvider {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        // Before laying out: this changes the image's size, and therefore the
+        // zoom scale that fits it.
+        loadHdrImageIfNeeded()
         layoutMediaView()
     }
 
@@ -319,6 +400,7 @@ class MediaItemViewController: OWSViewController, VideoPlaybackStatusProvider {
         if isVideo {
             downloadTask?.cancel()
         }
+        releaseHdrImage()
         super.viewDidDisappear(animated)
     }
 

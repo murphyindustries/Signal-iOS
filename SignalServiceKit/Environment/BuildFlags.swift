@@ -196,6 +196,12 @@ public enum DebugFlags {
         details: LocalizationNotNeeded("1:1 calls will always offer VP9 (overrides remote config and \"Never use VP9\")."),
     )
 
+    public static let mediaPreviewUltraHdr = TestableFlag<Bool>(
+        false,
+        title: LocalizationNotNeeded("UltraHDR preview"),
+        details: LocalizationNotNeeded("Gain map (\"UltraHDR\") photos render in HDR full screen (overrides remote config)."),
+    )
+
     public static let delayedMessageResend = TestableFlag<Bool>(
         false,
         title: LocalizationNotNeeded("Delayed message resend"),
@@ -223,6 +229,10 @@ public enum DebugFlags {
         callingNeverRelay,
         callingForceVp9Off,
         callingForceVp9On,
+    ]
+
+    public static let mediaTestableFlags: [AnyTestableFlag] = [
+        mediaPreviewUltraHdr,
     ]
 
     public static let messagingTestableFlags: [AnyTestableFlag] = [

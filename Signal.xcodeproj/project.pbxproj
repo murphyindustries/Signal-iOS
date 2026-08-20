@@ -1075,6 +1075,7 @@
 		66485EB92CD17D6400B8613F /* DbRollbackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66485EB82CD17D5D00B8613F /* DbRollbackTests.swift */; };
 		6649651C2BDC6EAD00E2DE98 /* AVAsset+Attachment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6649651B2BDC6EAD00E2DE98 /* AVAsset+Attachment.swift */; };
 		6649651E2BDF169F00E2DE98 /* UIImage+Attachment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6649651D2BDF169F00E2DE98 /* UIImage+Attachment.swift */; };
+		66A1B2C42F4E10A10011AA02 /* UltraHdrConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66A1B2C32F4E10A10011AA01 /* UltraHdrConfig.swift */; };
 		664A4D2D2CDEDD0800AC26F3 /* BackupArchiveAvatarFetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 664A4D2C2CDEDCF600AC26F3 /* BackupArchiveAvatarFetcher.swift */; };
 		664A4D2F2CE2747B00AC26F3 /* BackupArchiveRecipientStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 664A4D2E2CE2747300AC26F3 /* BackupArchiveRecipientStore.swift */; };
 		664A4D312CE2A27C00AC26F3 /* BackupArchiveReactionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 664A4D302CE2A27600AC26F3 /* BackupArchiveReactionStore.swift */; };
@@ -5410,6 +5411,7 @@
 		66485EB82CD17D5D00B8613F /* DbRollbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DbRollbackTests.swift; sourceTree = "<group>"; };
 		6649651B2BDC6EAD00E2DE98 /* AVAsset+Attachment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AVAsset+Attachment.swift"; sourceTree = "<group>"; };
 		6649651D2BDF169F00E2DE98 /* UIImage+Attachment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UIImage+Attachment.swift"; sourceTree = "<group>"; };
+		66A1B2C32F4E10A10011AA01 /* UltraHdrConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UltraHdrConfig.swift; sourceTree = "<group>"; };
 		664A4D2C2CDEDCF600AC26F3 /* BackupArchiveAvatarFetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupArchiveAvatarFetcher.swift; sourceTree = "<group>"; };
 		664A4D2E2CE2747300AC26F3 /* BackupArchiveRecipientStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupArchiveRecipientStore.swift; sourceTree = "<group>"; };
 		664A4D302CE2A27600AC26F3 /* BackupArchiveReactionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupArchiveReactionStore.swift; sourceTree = "<group>"; };
@@ -10444,6 +10446,7 @@
 				6649651B2BDC6EAD00E2DE98 /* AVAsset+Attachment.swift */,
 				668E403B2BE43752004B6730 /* SDAnimatedImage+Attachment.swift */,
 				6649651D2BDF169F00E2DE98 /* UIImage+Attachment.swift */,
+				66A1B2C32F4E10A10011AA01 /* UltraHdrConfig.swift */,
 			);
 			path = Playback;
 			sourceTree = "<group>";
@@ -20344,6 +20347,7 @@
 				F9C5CE1F289453B400548EEE /* UIImage+OWS.swift in Sources */,
 				7203F5332D53B53000639949 /* UInt64+SSK.swift in Sources */,
 				7255A4CB2B98E04900E95368 /* UIView+OWS.swift in Sources */,
+				66A1B2C42F4E10A10011AA02 /* UltraHdrConfig.swift in Sources */,
 				726C94222D6F442D00ABF9B9 /* UncooperativeTimeout.swift in Sources */,
 				50D6A93F2AA9167400B7F093 /* UniqueObjectRecipientMerger.swift in Sources */,
 				6600F34C298C81CD00B1EDB7 /* UnknownEnumCodable.swift in Sources */,

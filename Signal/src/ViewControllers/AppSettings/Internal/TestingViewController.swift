@@ -44,6 +44,15 @@ class TestingViewController: OWSTableViewController2 {
         }
         contents.add(callingSection)
 
+        let mediaSection = OWSTableSection(title: "Media")
+        for mediaFlag in DebugFlags.mediaTestableFlags {
+            addTestableFlag(
+                mediaFlag,
+                toSection: mediaSection,
+            )
+        }
+        contents.add(mediaSection)
+
         let messagingSection = OWSTableSection(title: "Messaging")
         for messagingFlag in DebugFlags.messagingTestableFlags {
             addTestableFlag(

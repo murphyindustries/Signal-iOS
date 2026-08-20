@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import ImageIO
 import SDWebImage
 public import UIKit
 
@@ -90,6 +91,156 @@ extension UIImage {
             throw OWSAssertionError("Failed to load image")
         }
         return image
+    }
+}
+
+// MARK: - HDR (gain map) images
+
+extension UIImage {
+
+    /// How a JPEG signals that it carries an HDR gain map.
+    ///
+    /// Android's UltraHDR encoder dual-signals its output, so a photo received
+    /// from Signal Android is normally reported as both. We record which one(s)
+    /// ImageIO actually recognized so it's possible to tell from logs whether a
+    /// given OS version found the file via one path, the other, or both.
+    public struct GainMapSignaling: OptionSet, CustomStringConvertible {
+        public let rawValue: Int
+
+        public init(rawValue: Int) {
+            self.rawValue = rawValue
+        }
+
+        /// ISO 21496-1, which Android writes as an APP2 segment.
+        public static let iso = GainMapSignaling(rawValue: 1 << 0)
+        /// The older Adobe/Google gain map, which Android signals with
+        /// GContainer XMP (`hdrgm:Version`).
+        public static let adobeOrGoogle = GainMapSignaling(rawValue: 1 << 1)
+
+        public var description: String {
+            var names = [String]()
+            if contains(.iso) { names.append("iso21496-1") }
+            if contains(.adobeOrGoogle) { names.append("adobe/google") }
+            return names.isEmpty ? "none" : names.joined(separator: "+")
+        }
+    }
+
+    /// Loads `attachment` as an HDR image, if it carries a gain map ("UltraHDR")
+    /// and this OS can assemble one.
+    ///
+    /// ``from(_:)`` decodes only the primary image, which is the SDR base of a
+    /// gain map JPEG. `UIImageReader` is the only supported API that assembles
+    /// the base and its gain map into a `UIImage` that `UIImageView` will render
+    /// with extended dynamic range, and it takes `Data`, so unlike the SDR paths
+    /// this one has to decrypt the whole file up front. That's why callers pass
+    /// a `maxPixelCount` budget.
+    ///
+    /// Returns `nil` when the attachment isn't a gain map JPEG, is over budget,
+    /// or turned out to assemble to an SDR image anyway; callers should fall
+    /// back to ``from(_:)`` or a thumbnail in that case.
+    ///
+    /// If the full-size decode proves too expensive, the next thing to try is
+    /// `UIImageReader.Configuration.preferredThumbnailSize`, which decodes to an
+    /// approximate pixel size. Whether it carries the gain map through has to be
+    /// checked on a device before relying on it.
+    @available(iOS 17, *)
+    public static func hdrImage(
+        for attachment: AttachmentStream,
+        maxPixelCount: UInt64,
+    ) -> (image: UIImage, signaling: GainMapSignaling)? {
+        guard attachment.mimeType.caseInsensitiveCompare(MimeType.imageJpeg.rawValue) == .orderedSame else {
+            return nil
+        }
+
+        /// Check the budget before touching the file at all. This is the
+        /// *source* pixel count; the decoded extended-range buffer is several
+        /// bytes per pixel, and the media viewer caches a page per item it has
+        /// visited, so this is the main thing keeping the feature's memory use
+        /// bounded. If we don't know the size we can't promise to stay in
+        /// budget, so decline.
+        guard let pixelSize = attachment.cachedMediaSizePixels else {
+            return nil
+        }
+        let pixelCount = pixelSize.width * pixelSize.height
+        guard pixelCount > 0, pixelCount <= CGFloat(maxPixelCount) else {
+            return nil
+        }
+
+        guard let attachmentKey = try? AttachmentKey(combinedKey: attachment.attachment.encryptionKey) else {
+            return nil
+        }
+
+        /// Looking for the gain map only reads metadata and the (tiny)
+        /// auxiliary image, so do it over the streaming provider before
+        /// committing to decrypting the whole file into memory.
+        let signaling: GainMapSignaling = (try? CGDataProvider.loadFromEncryptedFile(
+            at: attachment.fileURL,
+            attachmentKey: attachmentKey,
+            plaintextLength: attachment.unencryptedByteCount,
+            block: { dataProvider -> GainMapSignaling in
+                guard let imageSource = CGImageSourceCreateWithDataProvider(dataProvider, nil) else {
+                    return []
+                }
+                return Self.gainMapSignaling(in: imageSource)
+            },
+        )) ?? []
+
+        guard !signaling.isEmpty else {
+            return nil
+        }
+
+        // hmac and digest are validated at download time; no need to revalidate every read.
+        guard
+            let data = try? Cryptography.decryptFileWithoutValidating(
+                at: attachment.fileURL,
+                metadata: DecryptionMetadata(
+                    key: attachmentKey,
+                    plaintextLength: UInt64(safeCast: attachment.unencryptedByteCount),
+                ),
+            )
+        else {
+            return nil
+        }
+
+        var configuration = UIImageReader.Configuration()
+        configuration.prefersHighDynamicRange = true
+        guard let image = UIImageReader(configuration: configuration).image(data: data) else {
+            owsFailDebug("Failed to read image that ImageIO said had a gain map.")
+            return nil
+        }
+        guard image.isHighDynamicRange else {
+            /// ImageIO found a gain map but `UIImageReader` didn't produce an
+            /// HDR image from it. Decline rather than hold a full-size decode
+            /// that would look identical to the thumbnail we'd otherwise use.
+            return nil
+        }
+        return (image, signaling)
+    }
+
+    @available(iOS 17, *)
+    private static func gainMapSignaling(in imageSource: CGImageSource) -> GainMapSignaling {
+        var result: GainMapSignaling = []
+        if
+            CGImageSourceCopyAuxiliaryDataInfoAtIndex(
+                imageSource,
+                0,
+                kCGImageAuxiliaryDataTypeHDRGainMap,
+            ) != nil
+        {
+            result.insert(.adobeOrGoogle)
+        }
+        if #available(iOS 18, *) {
+            if
+                CGImageSourceCopyAuxiliaryDataInfoAtIndex(
+                    imageSource,
+                    0,
+                    kCGImageAuxiliaryDataTypeISOGainMap,
+                ) != nil
+            {
+                result.insert(.iso)
+            }
+        }
+        return result
     }
 }
 

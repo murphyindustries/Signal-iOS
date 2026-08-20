@@ -301,6 +301,34 @@ public class RemoteConfig {
         return isEnabled(.enableGifSearch, defaultValue: true)
     }
 
+    /// Whether received gain map ("UltraHDR") JPEGs are rendered in HDR in the
+    /// full-screen media viewer. Timeline thumbnails are unaffected.
+    ///
+    /// Mirrors Android's `android.mediapreview.ultraHdr`. Callers should go
+    /// through ``UltraHdrConfig/isEnabled(with:)``, which also applies the
+    /// minimum-iOS gate and the internal override.
+    public var mediaPreviewUltraHdr: Bool {
+        return isEnabled(.mediaPreviewUltraHdr, defaultValue: false)
+    }
+
+    /// Lowest iOS major version allowed to take the HDR path.
+    ///
+    /// Mirrors Android's `android.mediapreview.ultraHdrMinSdkVersion`.
+    public var mediaPreviewUltraHdrMinIosVersion: UInt {
+        return getUIntValue(forFlag: .mediaPreviewUltraHdrMinIosVersion, defaultValue: 18)
+    }
+
+    /// Largest source image, in pixels, we'll decode with a gain map for the
+    /// full-screen viewer. Anything bigger falls back to the SDR thumbnail.
+    ///
+    /// The HDR path decodes at full size and the viewer caches a page per item
+    /// the user has visited, so this is the knob for backing the feature off if
+    /// memory use turns out to be a problem in the field. The default admits a
+    /// 12MP phone camera photo.
+    public var mediaPreviewUltraHdrMaxPixelCount: UInt64 {
+        return getUInt64Value(forFlag: .mediaPreviewUltraHdrMaxPixelCount, defaultValue: 16_000_000)
+    }
+
     public var shouldCheckForServiceExtensionFailures: Bool {
         return !isEnabled(.serviceExtensionFailureKillSwitch)
     }
@@ -640,6 +668,7 @@ private enum IsEnabledFlag: String, FlagType {
     case enableAutoAPNSRotation = "ios.enableAutoAPNSRotation"
     case enableGifSearch = "global.gifSearch"
     case groupTerminateReceiveKillSwitch = "ios.groupTerminateReceiveKillSwitch"
+    case mediaPreviewUltraHdr = "ios.mediaPreview.ultraHdr"
     case messageResendKillSwitch = "ios.messageResendKillSwitch"
     case paymentsResetKillSwitch = "ios.paymentsResetKillSwitch"
     case paypalGiftDonationKillSwitch = "ios.paypalGiftDonationKillSwitch"
@@ -669,6 +698,9 @@ private enum IsEnabledFlag: String, FlagType {
         case .enableAutoAPNSRotation: false
         case .enableGifSearch: false
         case .groupTerminateReceiveKillSwitch: true
+        // Not hot-swappable: flipping mid-session would leave some already-open
+        // media pages SDR and others HDR.
+        case .mediaPreviewUltraHdr: false
         case .messageResendKillSwitch: false
         case .paymentsResetKillSwitch: false
         case .paypalGiftDonationKillSwitch: false
@@ -707,6 +739,8 @@ private enum ValueFlag: String, FlagType {
     case maxNicknameLength = "global.nicknames.max"
     case maxSenderKeyAge = "ios.maxSenderKeyAge"
     case maxThumbnailFileSizeBytes = "global.backups.maxThumbnailFileSizeBytes"
+    case mediaPreviewUltraHdrMaxPixelCount = "ios.mediaPreview.ultraHdrMaxPixelCount"
+    case mediaPreviewUltraHdrMinIosVersion = "ios.mediaPreview.ultraHdrMinIosVersion"
     case mediaTierFallbackCdnNumber = "global.backups.mediaTierFallbackCdnNumber"
     case messageQueueTimeInSeconds = "global.messageQueueTimeInSeconds"
     case messageSendLogEntryLifetime = "ios.messageSendLogEntryLifetime"
@@ -753,6 +787,9 @@ private enum ValueFlag: String, FlagType {
         case .maxNicknameLength: false
         case .maxSenderKeyAge: true
         case .maxThumbnailFileSizeBytes: true
+        // Not hot-swappable, to match `mediaPreviewUltraHdr`.
+        case .mediaPreviewUltraHdrMaxPixelCount: false
+        case .mediaPreviewUltraHdrMinIosVersion: false
         case .mediaTierFallbackCdnNumber: true
         case .messageQueueTimeInSeconds: false
         case .messageSendLogEntryLifetime: false
